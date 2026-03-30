@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>project-healthy — CLI</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1117;
+    --surface2: #111820;
+    --border: rgba(255,255,255,0.06);
+    --text: #e8edf2;
+    --muted: #5a6a7a;
+    --accent-green: #00e5a0;
+    --accent-amber: #f5a623;
+    --accent-sky: #38bdf8;
+    --accent-coral: #ff6b6b;
+    --accent-lime: #a3e635;
+    --accent-teal: #2dd4bf;
+    --accent-orange: #fb923c;
+    --accent-indigo: #818cf8;
+    --glow-green: rgba(0,229,160,0.15);
+    --glow-amber: rgba(245,166,35,0.15);
+    --glow-sky: rgba(56,189,248,0.15);
+    --glow-coral: rgba(255,107,107,0.15);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--accent-green); border-radius: 2px; }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 80px 24px 60px;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .hero-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 50%, black 30%, transparent 100%);
+    animation: gridPulse 8s ease-in-out infinite;
+  }
+
+  @keyframes gridPulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  .hero-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    animation: orbFloat 12s ease-in-out infinite;
+  }
+
+  .hero-orb-1 {
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(0,229,160,0.08) 0%, transparent 70%);
+    top: -100px; left: -100px;
+    animation-delay: 0s;
+  }
+
+  .hero-orb-2 {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(56,189,248,0.07) 0%, transparent 70%);
+    bottom: -80px; right: -80px;
+    animation-delay: -4s;
+  }
+
+  .hero-orb-3 {
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(245,166,35,0.06) 0%, transparent 70%);
+    top: 40%; left: 60%;
+    animation-delay: -8s;
+  }
+
+  @keyframes orbFloat {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(20px, -30px) scale(1.05); }
+    66% { transform: translate(-15px, 20px) scale(0.97); }
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-green);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    animation: fadeSlideDown 0.6s ease both;
+  }
+
+  .badge-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent-green);
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+    animation: fadeSlideDown 0.7s ease both;
+    animation-delay: 0.1s;
+  }
+
+  .hero-title-line1 { display: block; color: var(--text); }
+  .hero-title-line2 {
+    display: block;
+    background: linear-gradient(135deg, var(--accent-green) 0%, var(--accent-sky) 50%, var(--accent-teal) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-version {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    animation: fadeSlideDown 0.7s ease both;
+    animation-delay: 0.15s;
+  }
+
+  .hero-desc {
+    max-width: 560px;
+    font-size: 18px;
+    font-weight: 300;
+    color: rgba(232,237,242,0.65);
+    margin-bottom: 48px;
+    animation: fadeSlideDown 0.7s ease both;
+    animation-delay: 0.2s;
+  }
+
+  .hero-install {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--accent-green);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    animation: fadeSlideDown 0.7s ease both;
+    animation-delay: 0.3s;
+    margin-bottom: 20px;
+  }
+
+  .hero-install:hover {
+    border-color: rgba(0,229,160,0.3);
+    box-shadow: 0 0 30px rgba(0,229,160,0.08);
+  }
+
+  .hero-install-prefix { color: var(--muted); }
+
+  .copy-btn {
+    margin-left: auto;
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-green);
+    cursor: pointer;
+    transition: background 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .copy-btn:hover { background: rgba(0,229,160,0.2); }
+
+  .hero-stats {
+    display: flex;
+    gap: 32px;
+    justify-content: center;
+    animation: fadeSlideDown 0.7s ease both;
+    animation-delay: 0.4s;
+    margin-top: 8px;
+  }
+
+  .hero-stat {
+    text-align: center;
+  }
+
+  .hero-stat-n {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .hero-stat-l {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .scroll-hint {
+    position: absolute;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    animation: fadeIn 1s ease both 1.2s;
+  }
+
+  .scroll-arrow {
+    width: 20px; height: 20px;
+    border-right: 1.5px solid var(--muted);
+    border-bottom: 1.5px solid var(--muted);
+    transform: rotate(45deg);
+    animation: arrowBounce 2s ease-in-out infinite;
+  }
+
+  @keyframes arrowBounce {
+    0%, 100% { transform: rotate(45deg) translateY(0); }
+    50% { transform: rotate(45deg) translateY(6px); }
+  }
+
+  /* ── SECTION ── */
+  section {
+    padding: 80px 24px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-green);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::before {
+    content: '';
+    display: block;
+    width: 24px; height: 1px;
+    background: var(--accent-green);
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 4vw, 52px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    margin-bottom: 16px;
+  }
+
+  .section-sub {
+    font-size: 16px;
+    color: rgba(232,237,242,0.55);
+    font-weight: 300;
+    max-width: 540px;
+    margin-bottom: 56px;
+  }
+
+  /* ── CARDS GRID ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  /* ── COMMAND CARD ── */
+  .cmd-card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.35s cubic-bezier(.22,.68,0,1.2), box-shadow 0.35s ease, border-color 0.35s ease;
+    isolation: isolate;
+  }
+
+  .cmd-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: var(--card-glow, transparent);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    border-radius: 16px;
+    z-index: -1;
+  }
+
+  .cmd-card:hover {
+    transform: translateY(-6px) scale(1.01);
+    border-color: var(--card-accent, rgba(255,255,255,0.15));
+    box-shadow: 0 24px 60px rgba(0,0,0,0.4), 0 0 0 1px var(--card-accent, rgba(255,255,255,0.1));
+  }
+
+  .cmd-card:hover::before { opacity: 1; }
+
+  /* expand detail on hover */
+  .cmd-detail {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.45s cubic-bezier(.22,.68,0,1.2), opacity 0.3s ease;
+    opacity: 0;
+    font-size: 13px;
+    color: rgba(232,237,242,0.6);
+    font-weight: 300;
+    line-height: 1.7;
+    margin-top: 0;
+  }
+
+  .cmd-card:hover .cmd-detail {
+    max-height: 300px;
+    opacity: 1;
+    margin-top: 16px;
+  }
+
+  .cmd-card:hover .cmd-desc {
+    color: rgba(232,237,242,0.8);
+  }
+
+  .cmd-icon-wrap {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    margin-bottom: 20px;
+    background: var(--card-icon-bg, rgba(255,255,255,0.05));
+    border: 1px solid var(--card-icon-border, rgba(255,255,255,0.08));
+    transition: background 0.3s, transform 0.3s;
+  }
+
+  .cmd-card:hover .cmd-icon-wrap {
+    transform: scale(1.1) rotate(-3deg);
+    background: var(--card-icon-bg-h, var(--card-icon-bg));
+  }
+
+  .cmd-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cmd-tag {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 100px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+  }
+
+  .cmd-desc {
+    font-size: 13px;
+    color: rgba(232,237,242,0.5);
+    transition: color 0.3s;
+  }
+
+  .cmd-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 14px;
+  }
+
+  .cmd-flag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    color: var(--muted);
+    transition: color 0.3s, background 0.3s;
+  }
+
+  .cmd-card:hover .cmd-flag {
+    background: rgba(255,255,255,0.07);
+    color: var(--text);
+  }
+
+  /* ── MODULES SECTION ── */
+  .modules-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+  }
+
+  .module-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+    cursor: default;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .module-item::after {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--mod-color);
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: 3px 0 0 3px;
+  }
+
+  .module-item:hover {
+    transform: translateX(4px);
+    border-color: rgba(255,255,255,0.1);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+
+  .module-item:hover::after { opacity: 1; }
+
+  .module-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  .module-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .module-code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* ── SCORE SECTION ── */
+  .score-section {
+    padding: 80px 24px;
+    background: linear-gradient(180deg, var(--bg) 0%, var(--surface) 50%, var(--bg) 100%);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .score-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: center;
+  }
+
+  @media (max-width: 768px) {
+    .score-inner { grid-template-columns: 1fr; }
+    .cards-grid { grid-template-columns: 1fr; }
+  }
+
+  .score-gauge-wrap {
+    display: flex;
+    justify-content: center;
+    position: relative;
+  }
+
+  .score-gauge {
+    width: 280px; height: 280px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .score-gauge svg {
+    position: absolute; inset: 0;
+    transform: rotate(-90deg);
+    animation: spinIn 1.2s ease both 0.5s;
+  }
+
+  @keyframes spinIn {
+    from { opacity: 0; transform: rotate(-90deg) scale(0.8); }
+    to { opacity: 1; transform: rotate(-90deg) scale(1); }
+  }
+
+  .score-gauge-ring {
+    stroke-dasharray: 720;
+    stroke-dashoffset: 720;
+    animation: fillRing 2s cubic-bezier(.22,.68,0,1.2) both 0.8s;
+  }
+
+  @keyframes fillRing {
+    to { stroke-dashoffset: 86; }
+  }
+
+  .score-number {
+    font-family: 'Syne', sans-serif;
+    font-size: 64px;
+    font-weight: 800;
+    color: var(--accent-green);
+    line-height: 1;
+    animation: fadeIn 0.8s ease both 1.5s;
+  }
+
+  .score-label {
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    animation: fadeIn 0.8s ease both 1.6s;
+  }
+
+  .score-number-wrap { text-align: center; }
+
+  .score-text .section-title span {
+    background: linear-gradient(90deg, var(--accent-amber), var(--accent-coral));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ── TERMINAL DEMO ── */
+  .terminal {
+    background: #0a0f14;
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .terminal-bar {
+    background: rgba(255,255,255,0.04);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .t-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  .t-dot-r { background: #ff5f57; }
+  .t-dot-y { background: #febc2e; }
+  .t-dot-g { background: #28c840; }
+
+  .t-title {
+    margin-left: 8px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+
+  .terminal-body {
+    padding: 24px;
+    color: rgba(232,237,242,0.75);
+  }
+
+  .t-line { display: flex; gap: 12px; margin-bottom: 4px; }
+  .t-prompt { color: var(--accent-green); flex-shrink: 0; }
+  .t-cmd { color: var(--text); }
+  .t-out { color: rgba(232,237,242,0.45); padding-left: 24px; }
+  .t-score { color: var(--accent-green); font-weight: 600; }
+  .t-warn { color: var(--accent-amber); }
+  .t-info { color: var(--accent-sky); }
+  .t-success { color: var(--accent-teal); }
+
+  /* ── CTA ── */
+  .cta-section {
+    text-align: center;
+    padding: 100px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-glow {
+    position: absolute;
+    width: 600px; height: 300px;
+    background: radial-gradient(ellipse, rgba(0,229,160,0.06) 0%, transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .cta-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 5vw, 64px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    margin-bottom: 24px;
+  }
+
+  .cta-title em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--accent-green), var(--accent-sky));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .cta-sub {
+    color: rgba(232,237,242,0.5);
+    font-size: 17px;
+    font-weight: 300;
+    max-width: 480px;
+    margin: 0 auto 48px;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--accent-green);
+    color: #050a08;
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 14px 28px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 40px rgba(0,229,160,0.3);
+    background: #00f7ad;
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: transparent;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 14px 28px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    text-decoration: none;
+    margin-left: 12px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .btn-ghost:hover {
+    border-color: rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.04);
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 40px;
+    background: rgba(8,12,16,0.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    animation: fadeIn 0.5s ease both;
+  }
+
+  .nav-logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+  }
+
+  .nav-logo-icon {
+    width: 28px; height: 28px;
+    background: linear-gradient(135deg, var(--accent-green), var(--accent-teal));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s;
+    font-weight: 400;
+  }
+
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    background: rgba(0,229,160,0.1);
+    border: 1px solid rgba(0,229,160,0.2);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent-green);
+    text-decoration: none;
+    transition: background 0.2s;
+  }
+
+  .nav-cta:hover { background: rgba(0,229,160,0.18); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeSlideDown {
+    from { opacity: 0; transform: translateY(-16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border), transparent);
+    margin: 0 40px;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    text-align: center;
+    padding: 40px 24px;
+    color: var(--muted);
+    font-size: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+
+  footer a { color: var(--accent-green); text-decoration: none; }
+
+  /* AI FEATURES special card */
+  .ai-ribbon {
+    position: absolute;
+    top: 14px; right: 14px;
+    font-size: 9px;
+    background: linear-gradient(90deg, var(--accent-amber), var(--accent-coral));
+    color: #1a0a00;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 100px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">
+    <div class="nav-logo-icon">🩺</div>
+    project-healthy
+  </a>
+  <ul class="nav-links">
+    <li><a href="#commands">Commands</a></li>
+    <li><a href="#modules">Modules</a></li>
+    <li><a href="#ai">AI Features</a></li>
+    <li><a href="#score">Score</a></li>
+  </ul>
+  <a href="https://github.com/Sanjay-Singhyml/Project-healthy" target="_blank" class="nav-cta">npm install -g project-healthy</a>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-orb hero-orb-1"></div>
+  <div class="hero-orb hero-orb-2"></div>
+  <div class="hero-orb hero-orb-3"></div>
+
+  <div class="badge">
+    <span class="badge-dot"></span>
+    v1.0.6 · Now Available
+  </div>
+
+  <h1 class="hero-title">
+    <span class="hero-title-line1">Ship Healthier</span>
+    <span class="hero-title-line2">Code.</span>
+  </h1>
+
+  <p class="hero-version">project-healthy · TypeScript CLI · MIT</p>
+
+  <p class="hero-desc">
+    An AI-powered health score for your repositories. Scan, fix, review, and track the quality of your codebase — all from the terminal.
+  </p>
+
+  <div class="hero-install">
+    <span class="hero-install-prefix">$</span>
+    <span>npm install -g project-healthy</span>
+    <button class="copy-btn" onclick="navigator.clipboard.writeText('npm install -g project-healthy'); this.textContent='✓ Copied'; setTimeout(()=>this.textContent='Copy',1500)">Copy</button>
+  </div>
+
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <div class="hero-stat-n">8</div>
+      <div class="hero-stat-l">Modules</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-n" style="color:var(--accent-sky)">0–100</div>
+      <div class="hero-stat-l">Health Score</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-n" style="color:var(--accent-amber)">AI</div>
+      <div class="hero-stat-l">Powered</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-n" style="color:var(--accent-coral)">∞</div>
+      <div class="hero-stat-l">Repos</div>
+    </div>
+  </div>
+
+  <div class="scroll-hint">
+    Explore Commands
+    <div class="scroll-arrow"></div>
+  </div>
+</div>
+
+<!-- COMMANDS SECTION -->
+<section id="commands">
+  <div class="section-label">CLI Reference</div>
+  <h2 class="section-title reveal">Every Command,<br/>Documented.</h2>
+  <p class="section-sub reveal">Hover any card to see detailed usage, flags, and examples.</p>
+
+  <div class="cards-grid">
+
+    <!-- ph init -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(0,229,160,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(0,229,160,0.08), transparent 70%); --card-icon-bg:rgba(0,229,160,0.08); --card-icon-border:rgba(0,229,160,0.15); --card-icon-bg-h:rgba(0,229,160,0.15);">
+      <div class="cmd-icon-wrap">🚀</div>
+      <div class="cmd-name">
+        ph init
+        <span class="cmd-tag" style="background:rgba(0,229,160,0.1);color:var(--accent-green)">Setup</span>
+      </div>
+      <div class="cmd-desc">Bootstrap project-healthy in any repository</div>
+      <div class="cmd-detail">
+        Creates a <code>.ph-cache/</code> directory, generates a default <code>project-health.config.ts</code>, installs a post-commit git hook, and drops you into an interactive shell. Running <code>ph scan</code> without prior init will auto-run this step.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--skip-hook</span>
+          <span class="cmd-flag">--config &lt;path&gt;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph scan -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(56,189,248,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(56,189,248,0.08), transparent 70%); --card-icon-bg:rgba(56,189,248,0.08); --card-icon-border:rgba(56,189,248,0.15); --card-icon-bg-h:rgba(56,189,248,0.15);">
+      <div class="cmd-icon-wrap">🔍</div>
+      <div class="cmd-name">
+        ph scan
+        <span class="cmd-tag" style="background:rgba(56,189,248,0.1);color:var(--accent-sky)">Core</span>
+      </div>
+      <div class="cmd-desc">Run all 8 analysis modules in parallel</div>
+      <div class="cmd-detail">
+        Produces a weighted health score from 0–100 across CI/CD, code quality, docs, flakiness, security, PR complexity, environment integrity, and build performance.
+        <div class="cmd-flags">
+          <span class="cmd-flag">-m &lt;module-id&gt;</span>
+          <span class="cmd-flag">--output json|html|sarif</span>
+          <span class="cmd-flag">--fail-under &lt;n&gt;</span>
+          <span class="cmd-flag">-w (watch)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph score -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(163,230,53,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(163,230,53,0.07), transparent 70%); --card-icon-bg:rgba(163,230,53,0.08); --card-icon-border:rgba(163,230,53,0.15); --card-icon-bg-h:rgba(163,230,53,0.15);">
+      <div class="cmd-icon-wrap">📊</div>
+      <div class="cmd-name">
+        ph score
+        <span class="cmd-tag" style="background:rgba(163,230,53,0.1);color:var(--accent-lime)">Quick</span>
+      </div>
+      <div class="cmd-desc">Print the cached score from last scan</div>
+      <div class="cmd-detail">
+        No re-analysis. Reads the result from <code>.ph-cache/</code> and prints the aggregate score along with per-module breakdown instantly.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--json</span>
+          <span class="cmd-flag">--verbose</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph ci-check -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(251,146,60,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(251,146,60,0.08), transparent 70%); --card-icon-bg:rgba(251,146,60,0.08); --card-icon-border:rgba(251,146,60,0.15); --card-icon-bg-h:rgba(251,146,60,0.15);">
+      <div class="cmd-icon-wrap">⚡</div>
+      <div class="cmd-name">
+        ph ci-check
+        <span class="cmd-tag" style="background:rgba(251,146,60,0.1);color:var(--accent-orange)">CI</span>
+      </div>
+      <div class="cmd-desc">Fast critical-only scan for build pipelines</div>
+      <div class="cmd-detail">
+        Runs only security and environment modules by default with a 60-second timeout. Built to fail fast inside your CI pipeline without the full scan overhead.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--modules &lt;ids&gt;</span>
+          <span class="cmd-flag">--timeout &lt;ms&gt;</span>
+          <span class="cmd-flag">--fail-under &lt;n&gt;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph diff -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(45,212,191,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(45,212,191,0.08), transparent 70%); --card-icon-bg:rgba(45,212,191,0.08); --card-icon-border:rgba(45,212,191,0.15); --card-icon-bg-h:rgba(45,212,191,0.15);">
+      <div class="cmd-icon-wrap">🔀</div>
+      <div class="cmd-name">
+        ph diff
+        <span class="cmd-tag" style="background:rgba(45,212,191,0.1);color:var(--accent-teal)">Delta</span>
+      </div>
+      <div class="cmd-desc">Compare branch against main, scope to changed files</div>
+      <div class="cmd-detail">
+        Detects which files changed versus main and runs only the relevant modules. Reports an impact score, new findings, and resolved issues compared to baseline.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--base &lt;branch&gt;</span>
+          <span class="cmd-flag">--json</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph trend -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(129,140,248,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(129,140,248,0.08), transparent 70%); --card-icon-bg:rgba(129,140,248,0.08); --card-icon-border:rgba(129,140,248,0.15); --card-icon-bg-h:rgba(129,140,248,0.15);">
+      <div class="cmd-icon-wrap">📈</div>
+      <div class="cmd-name">
+        ph trend
+        <span class="cmd-tag" style="background:rgba(129,140,248,0.1);color:var(--accent-indigo)">History</span>
+      </div>
+      <div class="cmd-desc">Score history with sparkline chart in terminal</div>
+      <div class="cmd-detail">
+        Renders a sparkline trajectory of your health score over time directly in the terminal. See whether your codebase is improving or degrading commit by commit.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--limit &lt;n&gt;</span>
+          <span class="cmd-flag">--json</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph chat -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(245,166,35,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(245,166,35,0.08), transparent 70%); --card-icon-bg:rgba(245,166,35,0.08); --card-icon-border:rgba(245,166,35,0.15); --card-icon-bg-h:rgba(245,166,35,0.15);">
+      <div class="ai-ribbon">AI</div>
+      <div class="cmd-icon-wrap">🤖</div>
+      <div class="cmd-name">
+        ph chat
+        <span class="cmd-tag" style="background:rgba(245,166,35,0.1);color:var(--accent-amber)">AI REPL</span>
+      </div>
+      <div class="cmd-desc">Interactive AI chat about your codebase</div>
+      <div class="cmd-detail">
+        Launches a REPL with RAG-backed context from your AST index. Answers reference specific files and line numbers. Supports one-shot mode: <code>ph chat "explain the auth flow"</code>.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--full-context</span>
+          <span class="cmd-flag">"&lt;question&gt;"</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph review -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(255,107,107,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(255,107,107,0.08), transparent 70%); --card-icon-bg:rgba(255,107,107,0.08); --card-icon-border:rgba(255,107,107,0.15); --card-icon-bg-h:rgba(255,107,107,0.15);">
+      <div class="ai-ribbon">AI</div>
+      <div class="cmd-icon-wrap">🔎</div>
+      <div class="cmd-name">
+        ph review
+        <span class="cmd-tag" style="background:rgba(255,107,107,0.1);color:var(--accent-coral)">AI Review</span>
+      </div>
+      <div class="cmd-desc">AI code review for local diffs or GitHub PRs</div>
+      <div class="cmd-detail">
+        Analyzes your staged diff or a specific GitHub PR number. Provides a senior-level review with targeted findings. Can post the review directly as a GitHub PR comment.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--pr &lt;number&gt;</span>
+          <span class="cmd-flag">--post</span>
+          <span class="cmd-flag">--json</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph brief -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(0,229,160,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(0,229,160,0.07), transparent 70%); --card-icon-bg:rgba(0,229,160,0.07); --card-icon-border:rgba(0,229,160,0.12); --card-icon-bg-h:rgba(0,229,160,0.15);">
+      <div class="ai-ribbon">AI</div>
+      <div class="cmd-icon-wrap">📝</div>
+      <div class="cmd-name">
+        ph brief
+        <span class="cmd-tag" style="background:rgba(0,229,160,0.1);color:var(--accent-green)">Onboarding</span>
+      </div>
+      <div class="cmd-desc">Generate ONBOARDING.md for new developers</div>
+      <div class="cmd-detail">
+        Analyzes file structure, entry points, code ownership from git history, and complexity indicators. Uses AI to write a comprehensive onboarding guide into <code>ONBOARDING.md</code>.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--update (git hook)</span>
+          <span class="cmd-flag">--output &lt;path&gt;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph context -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(56,189,248,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(56,189,248,0.07), transparent 70%); --card-icon-bg:rgba(56,189,248,0.07); --card-icon-border:rgba(56,189,248,0.12); --card-icon-bg-h:rgba(56,189,248,0.15);">
+      <div class="cmd-icon-wrap">📦</div>
+      <div class="cmd-name">
+        ph context
+        <span class="cmd-tag" style="background:rgba(56,189,248,0.1);color:var(--accent-sky)">Export</span>
+      </div>
+      <div class="cmd-desc">Pack repo into LLM-ready XML context file</div>
+      <div class="cmd-detail">
+        Exports directory structure, file contents, git diffs, and recent commits into a single XML optimised for LLM consumption. Supports splitting large repos into multiple files.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--split</span>
+          <span class="cmd-flag">--max-size &lt;mb&gt;</span>
+          <span class="cmd-flag">--include &lt;glob&gt;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph explore -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(163,230,53,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(163,230,53,0.07), transparent 70%); --card-icon-bg:rgba(163,230,53,0.07); --card-icon-border:rgba(163,230,53,0.12); --card-icon-bg-h:rgba(163,230,53,0.15);">
+      <div class="cmd-icon-wrap">🗺️</div>
+      <div class="cmd-name">
+        ph explore
+        <span class="cmd-tag" style="background:rgba(163,230,53,0.1);color:var(--accent-lime)">Web UI</span>
+      </div>
+      <div class="cmd-desc">Interactive browser UI with file heat map</div>
+      <div class="cmd-detail">
+        Opens a web browser with a file tree heat map (hot red → cold green based on activity), clickable commit history with inline diffs, and an overview tab with module scores and top findings.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--port &lt;n&gt;</span>
+          <span class="cmd-flag">--no-open</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph dashboard -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(45,212,191,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(45,212,191,0.07), transparent 70%); --card-icon-bg:rgba(45,212,191,0.07); --card-icon-border:rgba(45,212,191,0.12); --card-icon-bg-h:rgba(45,212,191,0.15);">
+      <div class="cmd-icon-wrap">📡</div>
+      <div class="cmd-name">
+        ph dashboard
+        <span class="cmd-tag" style="background:rgba(45,212,191,0.1);color:var(--accent-teal)">Live</span>
+      </div>
+      <div class="cmd-desc">Real-time web dashboard with live updates</div>
+      <div class="cmd-detail">
+        Circular health gauge, module bars, severity-sorted findings, priority actions. Uses server-sent events for live push updates. File watcher auto-rescans on save.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--port &lt;n&gt;</span>
+          <span class="cmd-flag">--no-watch</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph fix -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(251,146,60,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(251,146,60,0.07), transparent 70%); --card-icon-bg:rgba(251,146,60,0.07); --card-icon-border:rgba(251,146,60,0.12); --card-icon-bg-h:rgba(251,146,60,0.15);">
+      <div class="ai-ribbon">AI</div>
+      <div class="cmd-icon-wrap">🔧</div>
+      <div class="cmd-name">
+        ph fix
+        <span class="cmd-tag" style="background:rgba(251,146,60,0.1);color:var(--accent-orange)">Self-Heal</span>
+      </div>
+      <div class="cmd-desc">Auto-fix findings from the last scan</div>
+      <div class="cmd-detail">
+        Interactive mode: pick findings to fix. Auto mode: fixes top critical issues. AI mode handles complex fixes like JSDoc generation, complexity refactoring, dead code removal. Commit to new branch with <code>--commit</code>.
+        <div class="cmd-flags">
+          <span class="cmd-flag">--auto</span>
+          <span class="cmd-flag">--ai</span>
+          <span class="cmd-flag">--dry-run</span>
+          <span class="cmd-flag">--commit</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph config -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(129,140,248,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(129,140,248,0.07), transparent 70%); --card-icon-bg:rgba(129,140,248,0.07); --card-icon-border:rgba(129,140,248,0.12); --card-icon-bg-h:rgba(129,140,248,0.15);">
+      <div class="cmd-icon-wrap">⚙️</div>
+      <div class="cmd-name">
+        ph config
+        <span class="cmd-tag" style="background:rgba(129,140,248,0.1);color:var(--accent-indigo)">Config</span>
+      </div>
+      <div class="cmd-desc">View, set config values or run setup wizard</div>
+      <div class="cmd-detail">
+        <code>ph config wizard</code> — interactive setup for modules, scoring weights, complexity thresholds, and API tokens. <code>ph config get &lt;key&gt;</code> / <code>ph config set &lt;key&gt; &lt;val&gt;</code> for individual values.
+        <div class="cmd-flags">
+          <span class="cmd-flag">wizard</span>
+          <span class="cmd-flag">get &lt;key&gt;</span>
+          <span class="cmd-flag">set &lt;key&gt; &lt;val&gt;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph auth -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(255,107,107,0.25); --card-glow:radial-gradient(circle at 50% -20%, rgba(255,107,107,0.07), transparent 70%); --card-icon-bg:rgba(255,107,107,0.07); --card-icon-border:rgba(255,107,107,0.12); --card-icon-bg-h:rgba(255,107,107,0.15);">
+      <div class="cmd-icon-wrap">🔐</div>
+      <div class="cmd-name">
+        ph auth
+        <span class="cmd-tag" style="background:rgba(255,107,107,0.1);color:var(--accent-coral)">Auth</span>
+      </div>
+      <div class="cmd-desc">Manage authentication via OS keychain</div>
+      <div class="cmd-detail">
+        <code>ph auth login</code> stores a JWT in your OS keychain. <code>ph auth logout</code> removes it. <code>ph auth status</code> checks if you're currently authenticated.
+        <div class="cmd-flags">
+          <span class="cmd-flag">login</span>
+          <span class="cmd-flag">logout</span>
+          <span class="cmd-flag">status</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ph shell -->
+    <div class="cmd-card reveal" style="--card-accent:rgba(0,229,160,0.2); --card-glow:radial-gradient(circle at 50% -20%, rgba(0,229,160,0.06), transparent 70%); --card-icon-bg:rgba(0,229,160,0.06); --card-icon-border:rgba(0,229,160,0.1); --card-icon-bg-h:rgba(0,229,160,0.14);">
+      <div class="cmd-icon-wrap">💻</div>
+      <div class="cmd-name">
+        ph shell
+        <span class="cmd-tag" style="background:rgba(0,229,160,0.1);color:var(--accent-green)">REPL</span>
+      </div>
+      <div class="cmd-desc">Interactive REPL for all ph commands</div>
+      <div class="cmd-detail">
+        Launched automatically after <code>ph init</code>. All commands work inside the shell without the <code>ph</code> prefix. Type <code>help</code> to list commands and <code>exit</code> to quit.
+        <div class="cmd-flags">
+          <span class="cmd-flag">help</span>
+          <span class="cmd-flag">exit</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- MODULES SECTION -->
+<div class="divider"></div>
+<section id="modules">
+  <div class="section-label">Analysis Engine</div>
+  <h2 class="section-title reveal">8 Modules.<br/>Every Angle Covered.</h2>
+  <p class="section-sub reveal">Each module independently scores a dimension of repository health. Run all in parallel or target a specific one with <code>-m</code>.</p>
+
+  <div class="modules-strip">
+    <div class="module-item reveal" style="--mod-color: var(--accent-sky)">
+      <div class="module-icon">🔄</div>
+      <div>
+        <div class="module-name">CI/CD Pipeline</div>
+        <div class="module-code">M-01 · cicd</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-lime)">
+      <div class="module-icon">✨</div>
+      <div>
+        <div class="module-name">Code Quality</div>
+        <div class="module-code">M-02 · quality</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-amber)">
+      <div class="module-icon">📚</div>
+      <div>
+        <div class="module-name">Documentation</div>
+        <div class="module-code">M-03 · docs</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-coral)">
+      <div class="module-icon">🎲</div>
+      <div>
+        <div class="module-name">Test Flakiness</div>
+        <div class="module-code">M-04 · flakiness</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-orange)">
+      <div class="module-icon">🛡️</div>
+      <div>
+        <div class="module-name">Dependency Security</div>
+        <div class="module-code">M-05 · security</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-indigo)">
+      <div class="module-icon">🔀</div>
+      <div>
+        <div class="module-name">PR Complexity</div>
+        <div class="module-code">M-06 · prComplexity</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-teal)">
+      <div class="module-icon">🔏</div>
+      <div>
+        <div class="module-name">Environment & Secrets</div>
+        <div class="module-code">M-07 · environment</div>
+      </div>
+    </div>
+    <div class="module-item reveal" style="--mod-color: var(--accent-green)">
+      <div class="module-icon">⚡</div>
+      <div>
+        <div class="module-name">Build Performance</div>
+        <div class="module-code">M-08 · buildPerf</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SCORE SECTION -->
+<div class="score-section" id="score">
+  <div class="score-inner">
+    <div class="score-gauge-wrap reveal">
+      <div class="score-gauge">
+        <svg viewBox="0 0 240 240" width="280" height="280">
+          <!-- background ring -->
+          <circle cx="120" cy="120" r="100" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="12" stroke-linecap="round"/>
+          <!-- teal shimmer ring -->
+          <circle cx="120" cy="120" r="100" fill="none" stroke="url(#ringGrad)" stroke-width="12" stroke-linecap="round" class="score-gauge-ring"/>
+          <defs>
+            <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#00e5a0"/>
+              <stop offset="50%" stop-color="#38bdf8"/>
+              <stop offset="100%" stop-color="#2dd4bf"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="score-number-wrap">
+          <div class="score-number">88</div>
+          <div class="score-label">Health Score</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="score-text reveal">
+      <div class="section-label">Scoring</div>
+      <h2 class="section-title">Know Your <span>Baseline.</span></h2>
+      <p style="color:rgba(232,237,242,0.55); font-weight:300; margin-bottom:32px; line-height:1.8;">
+        The health score is a weighted average across all 8 modules. Each finding is categorised by severity and contributes to the final result. Track it over time with <code style="color:var(--accent-green); font-size:13px;">ph trend</code>.
+      </p>
+
+      <div class="terminal">
+        <div class="terminal-bar">
+          <div class="t-dot t-dot-r"></div>
+          <div class="t-dot t-dot-y"></div>
+          <div class="t-dot t-dot-g"></div>
+          <span class="t-title">terminal — project-healthy</span>
+        </div>
+        <div class="terminal-body">
+          <div class="t-line"><span class="t-prompt">$</span><span class="t-cmd">ph scan</span></div>
+          <div class="t-out t-info">⠦ Running 8 modules in parallel…</div>
+          <div class="t-out">─────────────────────────────</div>
+          <div class="t-out"><span class="t-success">✓</span> CI/CD          <span class="t-score">92</span></div>
+          <div class="t-out"><span class="t-success">✓</span> Code Quality   <span class="t-score">85</span></div>
+          <div class="t-out"><span class="t-warn">⚠</span> Docs           <span style="color:var(--accent-amber)">71</span></div>
+          <div class="t-out"><span class="t-success">✓</span> Flakiness      <span class="t-score">96</span></div>
+          <div class="t-out"><span class="t-success">✓</span> Security       <span class="t-score">89</span></div>
+          <div class="t-out"><span class="t-success">✓</span> PR Complexity  <span class="t-score">88</span></div>
+          <div class="t-out"><span class="t-success">✓</span> Environment    <span class="t-score">94</span></div>
+          <div class="t-out"><span class="t-success">✓</span> Build Perf     <span class="t-score">80</span></div>
+          <div class="t-out">─────────────────────────────</div>
+          <div class="t-out"><span class="t-prompt">→</span> Overall Score  <span class="t-score" style="font-size:16px">88 / 100</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI SECTION -->
+<section id="ai">
+  <div class="section-label">Artificial Intelligence</div>
+  <h2 class="section-title reveal">AI That Understands <br/>Your Codebase.</h2>
+  <p class="section-sub reveal">Four AI-powered commands backed by RAG, AST indexing, and your preferred LLM.</p>
+
+  <div class="cards-grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr))">
+    <div class="cmd-card reveal" style="--card-accent:rgba(245,166,35,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(245,166,35,0.1), transparent 70%); --card-icon-bg:rgba(245,166,35,0.1); --card-icon-border:rgba(245,166,35,0.2); --card-icon-bg-h:rgba(245,166,35,0.2); background: linear-gradient(135deg, #0d1117 0%, #0f1308 100%);">
+      <div class="cmd-icon-wrap" style="font-size:24px">💬</div>
+      <div class="cmd-name" style="font-size:18px">ph chat</div>
+      <div class="cmd-desc">RAG-powered REPL with AST context. Ask anything about your code.</div>
+      <div class="cmd-detail">
+        Pulls file-level and line-level context from your AST index. One-shot: <code>ph chat "explain auth flow"</code>. Full-context mode loads the entire repo for richer answers.
+      </div>
+    </div>
+    <div class="cmd-card reveal" style="--card-accent:rgba(255,107,107,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(255,107,107,0.1), transparent 70%); --card-icon-bg:rgba(255,107,107,0.1); --card-icon-border:rgba(255,107,107,0.2); --card-icon-bg-h:rgba(255,107,107,0.2); background: linear-gradient(135deg, #0d1117 0%, #130d0d 100%);">
+      <div class="cmd-icon-wrap" style="font-size:24px">🔬</div>
+      <div class="cmd-name" style="font-size:18px">ph review</div>
+      <div class="cmd-desc">Senior-level AI code review for diffs or PRs. Post directly to GitHub.</div>
+      <div class="cmd-detail">
+        Analyzes diff context and produces targeted findings. With <code>--post</code> it comments the review directly on the GitHub PR.
+      </div>
+    </div>
+    <div class="cmd-card reveal" style="--card-accent:rgba(0,229,160,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(0,229,160,0.1), transparent 70%); --card-icon-bg:rgba(0,229,160,0.1); --card-icon-border:rgba(0,229,160,0.2); --card-icon-bg-h:rgba(0,229,160,0.2); background: linear-gradient(135deg, #0d1117 0%, #081310 100%);">
+      <div class="cmd-icon-wrap" style="font-size:24px">📋</div>
+      <div class="cmd-name" style="font-size:18px">ph brief</div>
+      <div class="cmd-desc">Auto-generate an ONBOARDING.md for any repository.</div>
+      <div class="cmd-detail">
+        Uses git history for ownership analysis, entry-point detection, and complexity indicators to create a rich developer guide. Stays fresh with <code>--update</code>.
+      </div>
+    </div>
+    <div class="cmd-card reveal" style="--card-accent:rgba(251,146,60,0.3); --card-glow:radial-gradient(circle at 50% -20%, rgba(251,146,60,0.1), transparent 70%); --card-icon-bg:rgba(251,146,60,0.1); --card-icon-border:rgba(251,146,60,0.2); --card-icon-bg-h:rgba(251,146,60,0.2); background: linear-gradient(135deg, #0d1117 0%, #130d07 100%);">
+      <div class="cmd-icon-wrap" style="font-size:24px">🔩</div>
+      <div class="cmd-name" style="font-size:18px">ph fix --ai</div>
+      <div class="cmd-desc">Self-healing engine. AI fixes JSDoc, complexity, dead code.</div>
+      <div class="cmd-detail">
+        Standard mode fixes lint and simple issues. With <code>--ai</code> it handles complex refactors. Use <code>--dry-run</code> to preview every change before it's applied.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-section">
+  <div class="cta-glow"></div>
+  <h2 class="cta-title reveal">Start shipping<br/><em>healthier code.</em></h2>
+  <p class="cta-sub reveal">One command to install. One command to scan. Instantly know where your repo stands.</p>
+  <div class="reveal">
+    <a href="https://github.com/Sanjay-Singhyml/Project-healthy" class="btn-primary" target="_blank">
+      ↗ View on GitHub
+    </a>
+    <a href="#commands" class="btn-ghost">Browse Commands</a>
+  </div>
+</div>
+
+<footer>
+  <p>project-healthy v1.0.6 · TypeScript · MIT · Built with ❤️ by <a href="https://github.com/Sanjay-Singhyml" target="_blank">sanjay-singhml</a></p>
+</footer>
+
+<script>
+  // Intersection Observer for reveal animations
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry, i) => {
+      if (entry.isIntersecting) {
+        setTimeout(() => entry.target.classList.add('visible'), i * 60);
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  // Stagger children of grids
+  document.querySelectorAll('.cards-grid, .modules-strip').forEach(grid => {
+    grid.querySelectorAll('.reveal').forEach((card, i) => {
+      card.style.transitionDelay = (i * 0.07) + 's';
+    });
+  });
+</script>
+</body>
+</html>
